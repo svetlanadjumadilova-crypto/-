@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сверка отчётов</title>
+<meta name="description" content="Сверка страховых премий по двум Excel-отчётам. Файлы обрабатываются только в браузере.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --text: #151821;
+  --muted: #5b6475;
+  --border: #dce0e7;
+  --accent: #2f5bea;
+  --accent-hover: #2449c4;
+  --accent-ink: #ffffff;
+  --accent-soft: #e8eeff;
+  --focus: #2f5bea;
+  --ok: #146c43;    --ok-bg: #e1f3e9;
+  --warn: #8a4f00;  --warn-bg: #fff0d4;
+  --bad: #b42318;   --bad-bg: #fde6e3;
+  --info: #5236b8;  --info-bg: #ebe6fd;
+  --shadow: 0 1px 2px rgba(16,24,40,.05), 0 2px 6px rgba(16,24,40,.06);
+  --radius: 14px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1116; --surface: #171a21; --surface-2: #1f232c; --text: #e7eaf0; --muted: #9aa3b5;
+    --border: #2c323e; --accent: #7d9bff; --accent-hover: #9bb2ff; --accent-ink: #0b1020; --accent-soft: #1e2847;
+    --focus: #9bb2ff;
+    --ok: #63d39c; --ok-bg: #15301f; --warn: #f2b955; --warn-bg: #362812;
+    --bad: #ff8b80; --bad-bg: #3a1b19; --info: #b7a5ff; --info-bg: #282144;
+    --shadow: 0 1px 2px rgba(0,0,0,.3);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1116; --surface: #171a21; --surface-2: #1f232c; --text: #e7eaf0; --muted: #9aa3b5;
+  --border: #2c323e; --accent: #7d9bff; --accent-hover: #9bb2ff; --accent-ink: #0b1020; --accent-soft: #1e2847;
+  --focus: #9bb2ff;
+  --ok: #63d39c; --ok-bg: #15301f; --warn: #f2b955; --warn-bg: #362812;
+  --bad: #ff8b80; --bad-bg: #3a1b19; --info: #b7a5ff; --info-bg: #282144;
+  --shadow: 0 1px 2px rgba(0,0,0,.3);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+h1, h2, h3 { font-family: Outfit, Inter, system-ui, sans-serif; line-height: 1.2; margin: 0; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+
+/* Header */
+header.top { padding: 28px 0 8px; }
+.top-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+header h1 { font-size: clamp(26px, 4vw, 34px); font-weight: 700; letter-spacing: -.01em; }
+header p.lead { margin: 6px 0 0; color: var(--muted); max-width: 680px; }
+.privacy { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 6px 12px; border-radius: 999px;
+  background: var(--ok-bg); color: var(--ok); font-size: 13px; font-weight: 500; }
+.privacy svg { flex: none; }
+
+/* Buttons & controls */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font: 500 15px Inter, system-ui, sans-serif; cursor: pointer; text-decoration: none; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.icon { width: 44px; padding: 0; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+select, input[type="text"], input[type="search"] {
+  width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); font: 15px Inter, system-ui, sans-serif;
+}
+select { padding-right: 32px; text-overflow: ellipsis; }
+label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--muted); min-width: 0; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-size: 14px; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; margin: 0; }
+
+/* Cards */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+.uploads { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 20px; }
+@media (min-width: 900px) { .uploads { grid-template-columns: 1fr 1fr; } }
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.card-head h2 { font-size: 20px; font-weight: 600; }
+.card-head .hint { color: var(--muted); font-size: 13px; margin-left: auto; text-align: right; }
+.badge { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft);
+  color: var(--accent); font: 600 15px Outfit, sans-serif; flex: none; }
+
+.drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 132px; padding: 20px; border: 2px dashed var(--border); border-radius: 12px; background: var(--surface-2);
+  text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.drop input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.drop-title { font-weight: 600; }
+.drop-sub { font-size: 13px; color: var(--muted); }
+.drop svg { color: var(--accent); }
+.drop.loaded { min-height: 72px; flex-direction: row; justify-content: flex-start; text-align: left; gap: 12px; border-style: solid; }
+.drop.loaded .drop-text { display: flex; flex-direction: column; min-width: 0; }
+.drop.loaded .drop-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.alert { margin-top: 12px; padding: 10px 14px; border-radius: 10px; font-size: 14px; }
+.alert.err { background: var(--bad-bg); color: var(--bad); }
+.alert.warn { background: var(--warn-bg); color: var(--warn); }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+@media (max-width: 520px) { .fields { grid-template-columns: 1fr; } }
+.preview { margin-top: 14px; }
+.preview h3, .settings h3 { font-size: 14px; font-weight: 600; font-family: Inter, sans-serif; margin-bottom: 6px; color: var(--muted); }
+.mini { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mini th, .mini td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.mini th { color: var(--muted); font-weight: 500; }
+.mini td.r, .mini th.r { text-align: right; }
+.rep-stats { margin-top: 12px; font-size: 13px; color: var(--muted); }
+.rep-stats b { color: var(--text); font-weight: 600; }
+
+/* Settings */
+.settings { margin-top: 16px; display: grid; grid-template-columns: 220px 1fr; gap: 8px 24px; align-items: center; }
+.settings h3 { grid-column: 1 / -1; margin: 0; }
+.settings .checks { display: flex; flex-wrap: wrap; gap: 0 24px; }
+@media (max-width: 640px) { .settings { grid-template-columns: 1fr; } }
+
+/* Results */
+#results { margin: 16px 0 40px; }
+.empty { text-align: center; color: var(--muted); padding: 32px 16px; }
+.res-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.res-head h2 { font-size: 24px; font-weight: 600; }
+.res-head h2.ok { color: var(--ok); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-top: 16px; }
+.metric { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.metric .label { font-size: 12.5px; color: var(--muted); }
+.metric .value { font: 600 22px Outfit, sans-serif; margin-top: 2px; overflow-wrap: anywhere; }
+.metric.money .value { font-size: 18px; }
+.metric.ok .value { color: var(--ok); } .metric.warn .value { color: var(--warn); }
+.metric.bad .value { color: var(--bad); } .metric.info .value { color: var(--info); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 20px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); font: 500 14px Inter, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.tab:hover { background: var(--surface-2); }
+.tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tab .cnt { font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.tab[aria-selected="true"] .cnt { background: rgba(255,255,255,.22); color: inherit; }
+.search { flex: 1 1 240px; max-width: 340px; }
+
+.table-wrap { margin-top: 14px; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+table.res { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.res th, table.res td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+table.res th { background: var(--surface-2); color: var(--muted); font-weight: 500; font-size: 13px; white-space: nowrap; position: sticky; top: 0; }
+table.res td.r, table.res th.r { text-align: right; }
+table.res tbody tr:last-child td { border-bottom: 0; }
+table.res td.key { font-weight: 600; }
+.neg { color: var(--bad); } .pos { color: var(--text); }
+.pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.pill.match { background: var(--ok-bg); color: var(--ok); }
+.pill.diff { background: var(--warn-bg); color: var(--warn); }
+.pill.only1 { background: var(--bad-bg); color: var(--bad); }
+.pill.only2 { background: var(--info-bg); color: var(--info); }
+.rows { font-size: 12.5px; color: var(--muted); }
+.more { font-size: 13px; color: var(--muted); margin: 10px 2px 0; }
+.nores { padding: 24px; text-align: center; color: var(--muted); }
+
+@media (max-width: 680px) {
+  .table-wrap { border: 0; overflow: visible; }
+  table.res thead { display: none; }
+  table.res, table.res tbody, table.res tr, table.res td { display: block; width: 100%; }
+  table.res tr { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 14px; margin-bottom: 10px; }
+  table.res td { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--border); text-align: right !important; }
+  table.res td::before { content: attr(data-label); color: var(--muted); font-weight: 400; text-align: left; }
+  table.res tbody tr td:last-child { border-bottom: 0; }
+  table.res td.key { font-size: 16px; }
+}
+footer { padding: 8px 0 40px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <div>
+        <h1>Сверка отчётов</h1>
+        <p class="lead">Загрузите два Excel-отчёта — сервис сопоставит договоры, сравнит суммы премий и подготовит результат сверки в Excel.</p>
+      </div>
+      <button class="btn icon" id="themeBtn" type="button" aria-label="Тема оформления: как в системе" title="Тема оформления"></button>
+    </div>
+    <div class="privacy">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      Файлы обрабатываются только в вашем браузере и никуда не отправляются
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="uploads" id="uploads"></div>
+
+  <section class="card settings" aria-labelledby="setTitle">
+    <h3 id="setTitle">Параметры сверки</h3>
+    <label class="field">Допуск по сумме
+      <input type="text" id="tol" inputmode="decimal" value="0,01" autocomplete="off" aria-describedby="tolHint">
+    </label>
+    <div class="checks">
+      <label class="check"><input type="checkbox" id="optNorm" checked> Нормализовать номера (без пробелов, дефисов, «/», «.», «_», регистра)</label>
+      <label class="check"><input type="checkbox" id="optZeros"> Игнорировать ведущие нули в номере</label>
+    </div>
+    <p id="tolHint" class="muted" style="grid-column:1/-1;margin:0;font-size:13px">Суммы считаются совпадающими, если |Премия₁ − Премия₂| не больше допуска.</p>
+  </section>
+
+  <section class="card" id="results" aria-live="polite">
+    <div class="empty" id="emptyState">Загрузите оба отчёта — сверка запустится автоматически.</div>
+    <div id="resBody" hidden>
+      <div class="res-head">
+        <h2 id="headline"></h2>
+        <button class="btn primary" id="dlBtn" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
+          Скачать результат (.xlsx)
+        </button>
+      </div>
+      <div class="metrics" id="metrics"></div>
+      <div class="toolbar">
+        <div class="tabs" role="tablist" aria-label="Фильтр результатов" id="tabs"></div>
+        <label class="search"><span class="sr-only">Поиск по номеру договора</span>
+          <input type="search" id="search" placeholder="Поиск по № договора" autocomplete="off">
+        </label>
+      </div>
+      <div class="table-wrap" role="tabpanel" id="panel">
+        <table class="res">
+          <thead><tr>
+            <th scope="col">№ договора</th>
+            <th scope="col" class="r">Премия — отчёт 1</th>
+            <th scope="col" class="r">Премия — отчёт 2</th>
+            <th scope="col" class="r">Разница (1 − 2)</th>
+            <th scope="col">Статус</th>
+            <th scope="col">Строки в отчёте 1</th>
+            <th scope="col">Строки в отчёте 2</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="more" id="more"></p>
+    </div>
+  </section>
+</main>
+<footer class="wrap">Поддерживаются .xlsx, .xls, .xlsm, .xlsb, .ods, .csv. Итоговые строки («Итого», «Всего», «Total») и строки без номера договора пропускаются.</footer>
+
+<script>
+"use strict";
+/* ---------- Константы и утилиты ---------- */
+const ACCEPT = ".xlsx,.xls,.xlsm,.xlsb,.ods,.csv";
+const KW_KEY = /договор|полис|contract|policy/;
+const KW_SUM = /преми|premium/;
+const TOTAL_RE = /^\s*(итого|всего|total)(\s|:|\.|,|$)/i;
+const NF = "#,##0.00";
+const MAX_ROWS = 500;
+const LABEL = { match: "Совпадает", diff: "Расхождение суммы", only1: "Нет в отчёте 2", only2: "Нет в отчёте 1" };
+const ORDER = { diff: 0, only1: 1, only2: 2, match: 3 };
+const TABS = [
+  { id: "issues", name: "Все расхождения", test: it => it.st !== "match" },
+  { id: "diff",   name: "Разные суммы",    test: it => it.st === "diff" },
+  { id: "only1",  name: "Только в 1",      test: it => it.st === "only1" },
+  { id: "only2",  name: "Только в 2",      test: it => it.st === "only2" },
+  { id: "match",  name: "Совпадают",       test: it => it.st === "match" },
+];
+
+const $ = (s, el = document) => el.querySelector(s);
+const fmt = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtInt = new Intl.NumberFormat("ru-RU");
+const money = x => fmt.format(x).replace(/−/, "−");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const round2 = x => { const r = Math.sign(x) * Math.round(Math.abs(x) * 100 + 1e-7) / 100; return r === 0 ? 0 : r; };
+const isEmpty = v => v == null || (typeof v === "string" && v.trim() === "");
+const col = c => XLSX.utils.encode_col(c);
+
+function cellText(v) {
+  if (v == null) return "";
+  if (v instanceof Date) return isNaN(v) ? "" : v.toLocaleDateString("ru-RU");
+  return String(v);
+}
+function plural(n, one, few, many) {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+/* ---------- Разбор суммы (FR-13) ---------- */
+function num(v) {
+  if (v == null) return null;
+  if (typeof v === "number") return isFinite(v) ? v : NaN;
+  if (typeof v === "boolean" || v instanceof Date) return NaN;
+  let s = String(v).trim();
+  if (!s) return null;
+  let neg = false;
+  s = s.replace(/[\s   ']/g, "").replace(/[−–—]/g, "-");
+  s = s.replace(/(тенге|тг\.?|kzt|руб\.?|р\.|rub|usd|eur|₸|₽|\$|€|£)/gi, "");
+  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+  if (/^-/.test(s)) { neg = !neg; s = s.slice(1); } else if (/-$/.test(s)) { neg = !neg; s = s.slice(0, -1); }
+  if (/^\+/.test(s)) s = s.slice(1);
+  if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return NaN;
+  const lc = s.lastIndexOf(","), ld = s.lastIndexOf(".");
+  if (lc >= 0 && ld >= 0) {
+    const dec = lc > ld ? "," : ".";
+    s = s.split(dec === "," ? "." : ",").join("").replace(dec, ".");
+  } else if (lc >= 0) {
+    const p = s.split(",");
+    s = p.length > 2 ? p.join("") : p.join(".");
+  } else if (ld >= 0) {
+    const p = s.split(".");
+    if (p.length > 2) s = p.join("");
+  }
+  const n = Number(s);
+  if (!isFinite(n)) return NaN;
+  return neg ? -n : n;
+}
+
+/* ---------- Нормализация номера договора (FR-11, FR-12) ---------- */
+function keyOf(v, o = opts) {
+  if (v == null) return "";
+  let s = v instanceof Date ? (isNaN(v) ? "" : v.toISOString().slice(0, 10)) : String(v);
+  s = s.trim();
+  if (!s) return "";
+  if (o.zeros) s = s.replace(/(^|\D)0+(?=\d)/g, "$1");
+  if (o.norm) s = s.replace(/[\s  \-‐-―−\/\\._]/g, "").toUpperCase();
+  return s;
+}
+
+/* ---------- Определение структуры отчёта (FR-5 … FR-8) ---------- */
+function detectHeader(rows) {
+  let best = 0, bestScore = -1;
+  const n = Math.min(30, rows.length);
+  for (let i = 0; i < n; i++) {
+    const r = rows[i] || [];
+    let txt = 0, k = false, p = false;
+    for (const v of r) {
+      if (typeof v !== "string") continue;
+      const t = v.trim();
+      if (!t || /^[\s\d.,\-()+%]+$/.test(t)) continue;
+      txt++;
+      const l = t.toLowerCase();
+      if (KW_KEY.test(l)) k = true;
+      if (KW_SUM.test(l)) p = true;
+    }
+    const score = txt + (k ? 5 : 0) + (p ? 5 : 0);
+    if (score > bestScore) { best = i; bestScore = score; }
+  }
+  return best;
+}
+
+function guessCols(header, rows, hIdx) {
+  const L = header.map(v => cellText(v).toLowerCase().replace(/\s+/g, " ").trim());
+  const isDate = s => /дата|date/.test(s);
+  const find = (tests, exclude) => {
+    for (const t of tests) {
+      const i = L.findIndex((s, j) => j !== exclude && s && !isDate(s) && t(s));
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+  const key = find([
+    s => /номер|№|\bno\b|number/.test(s) && KW_KEY.test(s),
+    s => KW_KEY.test(s),
+    s => /номер|№/.test(s),
+  ], -1);
+  let sum = find([s => KW_SUM.test(s), s => /сумм|взнос|amount/.test(s)], key);
+  if (sum < 0) sum = numericColumn(rows, hIdx, key);
+  return { key: key < 0 ? 0 : key, sum };
+}
+
+function numericColumn(rows, hIdx, exclude) {
+  const width = maxWidth(rows, hIdx);
+  let best = -1, bestCnt = 0;
+  for (let c = width - 1; c >= 0; c--) {
+    if (c === exclude) continue;
+    let cnt = 0;
+    for (let i = hIdx + 1; i < Math.min(rows.length, hIdx + 51); i++) {
+      const v = (rows[i] || [])[c];
+      if (typeof v === "number") cnt++;
+    }
+    if (cnt > bestCnt) { best = c; bestCnt = cnt; }
+  }
+  return best;
+}
+function maxWidth(rows, hIdx) {
+  let w = 0;
+  for (let i = Math.max(0, hIdx); i < Math.min(rows.length, hIdx + 50); i++) w = Math.max(w, (rows[i] || []).length);
+  return w;
+}
+
+/* ---------- Агрегация по договорам (FR-14 … FR-17) ---------- */
+function collect(rep) {
+  const map = new Map();
+  let skipped = 0, totals = 0, bad = 0, used = 0;
+  const badRows = [];
+  const rows = rep.rows;
+  for (let i = rep.header + 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || r.every(isEmpty)) continue;
+    const rowNo = rep.r0 + i + 1;
+    const raw = r[rep.colKey];
+    const firstText = r.find(v => typeof v === "string" && v.trim());
+    if ((typeof raw === "string" && TOTAL_RE.test(raw)) || (firstText && TOTAL_RE.test(firstText))) { totals++; continue; }
+    const k = keyOf(raw);
+    if (!k) { skipped++; continue; }
+    const n = num(r[rep.colSum]);
+    let val = n;
+    if (n == null || isNaN(n)) { bad++; val = 0; if (badRows.length < 10) badRows.push(rowNo); }
+    let e = map.get(k);
+    if (!e) { e = { display: cellText(raw).trim(), sum: 0, rows: [] }; map.set(k, e); }
+    e.sum += val;
+    e.rows.push(rowNo);
+    used++;
+  }
+  let total = 0;
+  for (const e of map.values()) { e.sum = round2(e.sum); total += e.sum; }
+  return { map, skipped, totals, bad, badRows, used, total: round2(total) };
+}
+
+/* ---------- Состояние ---------- */
+const reports = [null, null];
+const opts = { tol: 0.01, norm: true, zeros: false };
+let result = null;
+let activeTab = "issues";
+let query = "";
+
+/* ---------- Карточки загрузки ---------- */
+const cards = [0, 1].map(idx => {
+  const n = idx + 1;
+  const el = document.createElement("section");
+  el.className = "card";
+  el.setAttribute("aria-labelledby", `rep${n}Title`);
+  el.innerHTML = `
+    <div class="card-head"><span class="badge" aria-hidden="true">${n}</span><h2 id="rep${n}Title">Отчёт ${n}</h2>
+      <span class="hint">${idx === 0 ? "например, отчёт агента" : "например, реестр учётной системы"}</span></div>
+    <label class="drop">
+      <input type="file" accept="${ACCEPT}" aria-label="Выбрать файл для отчёта ${n}">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6m0 0-3 3m3-3 3 3"/></svg>
+      <span class="drop-text"><span class="drop-title">Выберите файл или перетащите сюда</span>
+      <span class="drop-sub">.xlsx, .xls, .xlsm, .xlsb, .ods, .csv</span></span>
+    </label>
+    <div class="alert err" role="alert" hidden></div>
+    <div class="setup" hidden>
+      <div class="fields">
+        <label class="field">Лист<select data-f="sheet"></select></label>
+        <label class="field">Строка заголовков<select data-f="header"></select></label>
+        <label class="field">Столбец «№ договора»<select data-f="colKey"></select></label>
+        <label class="field">Столбец «Премия»<select data-f="colSum"></select></label>
+      </div>
+      <div class="preview"><h3>Предпросмотр</h3><div class="prev-body"></div></div>
+      <div class="rep-stats"></div>
+      <div class="alert warn" hidden></div>
+    </div>`;
+  $("#uploads").appendChild(el);
+
+  const drop = $(".drop", el), input = $("input", el);
+  input.addEventListener("change", () => { if (input.files[0]) loadFile(idx, input.files[0]); });
+  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, () => drop.classList.remove("over")));
+  drop.addEventListener("drop", e => {
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files[0];
+    if (f) loadFile(idx, f);
+  });
+  el.querySelectorAll("select").forEach(s => s.addEventListener("change", () => onField(idx, s.dataset.f, s.value)));
+  return el;
+});
+// Не даём браузеру открыть файл, если его бросили мимо зоны
+["dragover", "drop"].forEach(t => window.addEventListener(t, e => e.preventDefault()));
+
+function showError(idx, msg) {
+  const a = $(".alert.err", cards[idx]);
+  a.textContent = msg || "";
+  a.hidden = !msg;
+}
+
+async function readWorkbook(file) {
+  const buf = await file.arrayBuffer();
+  if (/\.csv$/i.test(file.name)) {
+    let text = new TextDecoder("utf-8").decode(buf);
+    if (text.includes("�")) text = new TextDecoder("windows-1251").decode(buf);
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    return XLSX.read(text, { type: "string", raw: true });
+  }
+  return XLSX.read(buf, { type: "array", cellDates: true });
+}
+
+function sheetData(ws) {
+  if (!ws || !ws["!ref"]) return { rows: [], r0: 0, c0: 0 };
+  const range = XLSX.utils.decode_range(ws["!ref"]);
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true });
+  return { rows, r0: range.s.r, c0: range.s.c };
+}
+
+async function loadFile(idx, file) {
+  showError(idx, "");
+  const card = cards[idx];
+  const title = $(".drop-title", card), sub = $(".drop-sub", card);
+  title.textContent = "Чтение файла…";
+  try {
+    if (typeof XLSX === "undefined") throw new Error("библиотека Excel не загрузилась — проверьте подключение к интернету");
+    const wb = await readWorkbook(file);
+    if (!wb.SheetNames.length) throw new Error("в файле нет листов");
+    let best = wb.SheetNames[0], bestRows = -1;
+    for (const name of wb.SheetNames) {
+      const { rows } = sheetData(wb.Sheets[name]);
+      const cnt = rows.filter(r => r && !r.every(isEmpty)).length;
+      if (cnt > bestRows) { best = name; bestRows = cnt; }
+    }
+    reports[idx] = { fileName: file.name, wb, sheet: null };
+    selectSheet(idx, best);
+    card.querySelector(".drop").classList.add("loaded");
+    title.textContent = file.name;
+    sub.textContent = `${wb.SheetNames.length} ${plural(wb.SheetNames.length, "лист", "листа", "листов")} · нажмите или перетащите, чтобы заменить`;
+    $(".setup", card).hidden = false;
+  } catch (err) {
+    console.error(err);
+    showError(idx, `Не удалось прочитать файл «${file.name}»: ${err && err.message ? err.message : err}`);
+    if (!reports[idx]) {
+      title.textContent = "Выберите файл или перетащите сюда";
+    } else {
+      title.textContent = reports[idx].fileName;
+    }
+  }
+  $("input", card).value = "";
+  renderCard(idx);
+  run();
+}
+
+function selectSheet(idx, name) {
+  const rep = reports[idx];
+  const { rows, r0, c0 } = sheetData(rep.wb.Sheets[name]);
+  Object.assign(rep, { sheet: name, rows, r0, c0 });
+  setHeader(idx, detectHeader(rows));
+}
+function setHeader(idx, h) {
+  const rep = reports[idx];
+  rep.header = Math.max(0, Math.min(h, Math.max(0, rep.rows.length - 1)));
+  const g = guessCols(rep.rows[rep.header] || [], rep.rows, rep.header);
+  rep.colKey = g.key;
+  rep.colSum = g.sum;
+}
+function onField(idx, f, v) {
+  const rep = reports[idx];
+  if (!rep) return;
+  if (f === "sheet") selectSheet(idx, v);
+  else if (f === "header") setHeader(idx, +v);
+  else rep[f] = +v;
+  renderCard(idx);
+  run();
+}
+
+function colLabel(rep, c) {
+  const h = cellText((rep.rows[rep.header] || [])[c]).replace(/\s+/g, " ").trim();
+  return `${col(rep.c0 + c)} — ${h || "(без заголовка)"}`;
+}
+
+function renderCard(idx) {
+  const rep = reports[idx], card = cards[idx];
+  if (!rep || !rep.rows) return;
+  const sel = f => $(`select[data-f="${f}"]`, card);
+  sel("sheet").innerHTML = rep.wb.SheetNames.map(n => `<option${n === rep.sheet ? " selected" : ""}>${esc(n)}</option>`).join("");
+  const hn = Math.max(1, Math.min(30, rep.rows.length));
+  let hOpts = "";
+  for (let i = 0; i < hn; i++) {
+    const cells = (rep.rows[i] || []).filter(v => !isEmpty(v)).slice(0, 4).map(cellText).join(" | ");
+    const txt = `Строка ${rep.r0 + i + 1}${cells ? ": " + cells : " (пустая)"}`;
+    hOpts += `<option value="${i}"${i === rep.header ? " selected" : ""}>${esc(txt.length > 90 ? txt.slice(0, 88) + "…" : txt)}</option>`;
+  }
+  sel("header").innerHTML = hOpts;
+  const width = Math.max(maxWidth(rep.rows, rep.header), 1);
+  for (const f of ["colKey", "colSum"]) {
+    let o = rep[f] < 0 ? `<option value="-1" selected>— не выбран —</option>` : "";
+    for (let c = 0; c < width; c++) o += `<option value="${c}"${c === rep[f] ? " selected" : ""}>${esc(colLabel(rep, c))}</option>`;
+    sel(f).innerHTML = o;
+  }
+
+  // Предпросмотр первых 3 строк данных
+  const prev = [];
+  for (let i = rep.header + 1; i < rep.rows.length && prev.length < 3; i++) {
+    const r = rep.rows[i];
+    if (!r || r.every(isEmpty)) continue;
+    prev.push({ no: rep.r0 + i + 1, k: r[rep.colKey], s: rep.colSum >= 0 ? r[rep.colSum] : null });
+  }
+  $(".prev-body", card).innerHTML = prev.length ? `<table class="mini"><thead><tr><th>Строка</th><th>№ договора</th><th class="r">Премия</th></tr></thead><tbody>${
+    prev.map(p => {
+      const n = num(p.s);
+      const s = n == null || isNaN(n) ? `<span class="neg">не распознано${isEmpty(p.s) ? "" : ": " + esc(cellText(p.s))}</span>` : money(n);
+      return `<tr><td>${p.no}</td><td>${esc(cellText(p.k)) || '<span class="muted">—</span>'}</td><td class="r num">${s}</td></tr>`;
+    }).join("")}</tbody></table>` : `<p class="muted" style="margin:0;font-size:13px">Под строкой заголовков нет данных.</p>`;
+}
+
+function renderCardStats(idx, c) {
+  const card = cards[idx];
+  const st = $(".rep-stats", card), w = $(".alert.warn", card);
+  if (!c) { st.innerHTML = ""; w.hidden = true; return; }
+  const skippedAll = c.skipped + c.totals;
+  st.innerHTML = `Договоров: <b>${fmtInt.format(c.map.size)}</b> (строк: ${fmtInt.format(c.used)}) · сумма премий: <b class="num">${money(c.total)}</b>` +
+    (skippedAll ? ` · пропущено строк: ${skippedAll}${c.totals ? ` (итоговых: ${c.totals})` : ""}` : "");
+  if (c.bad) {
+    w.hidden = false;
+    w.textContent = `Сумма не распознана или пуста в ${c.bad} ${plural(c.bad, "строке", "строках", "строках")} — учтено как 0 (строки: ${c.badRows.join(", ")}${c.bad > c.badRows.length ? "…" : ""}). Проверьте выбор столбца «Премия».`;
+  } else w.hidden = true;
+}
+
+/* ---------- Параметры (FR-18, FR-21) ---------- */
+const tolInput = $("#tol");
+tolInput.addEventListener("input", () => {
+  const n = num(tolInput.value);
+  const ok = n != null && !isNaN(n) && n >= 0;
+  tolInput.setAttribute("aria-invalid", ok ? "false" : "true");
+  tolInput.style.borderColor = ok ? "" : "var(--bad)";
+  if (ok) { opts.tol = n; run(); }
+});
+$("#optNorm").addEventListener("change", e => { opts.norm = e.target.checked; run(); });
+$("#optZeros").addEventListener("change", e => { opts.zeros = e.target.checked; run(); });
+$("#search").addEventListener("input", e => { query = e.target.value; renderTable(); });
+
+/* ---------- Сверка (раздел 4.4) ---------- */
+function run() {
+  const [a, b] = reports;
+  const c = [a, b].map((r, i) => {
+    const ready = r && r.rows && r.colKey >= 0 && r.colSum >= 0;
+    const res = ready ? collect(r) : null;
+    renderCardStats(i, res);
+    return res;
+  });
+  if (!c[0] || !c[1]) {
+    result = null;
+    $("#resBody").hidden = true;
+    $("#emptyState").hidden = false;
+    $("#emptyState").textContent = (a || b)
+      ? "Загрузите второй отчёт и проверьте выбор столбцов — сверка запустится автоматически."
+      : "Загрузите оба отчёта — сверка запустится автоматически.";
+    return;
+  }
+  const [c1, c2] = c;
+  const keys = new Set([...c1.map.keys(), ...c2.map.keys()]);
+  const items = [];
+  for (const k of keys) {
+    const e1 = c1.map.get(k), e2 = c2.map.get(k);
+    const p1 = e1 ? e1.sum : 0, p2 = e2 ? e2.sum : 0;
+    const d = round2(p1 - p2);
+    const st = !e2 ? "only1" : !e1 ? "only2" : Math.abs(d) <= opts.tol + 1e-9 ? "match" : "diff";
+    items.push({ k, display: (e1 || e2).display, e1, e2, p1, p2, d, st });
+  }
+  const coll = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
+  items.sort((x, y) => ORDER[x.st] - ORDER[y.st]
+    || (x.st === "diff" ? Math.abs(y.d) - Math.abs(x.d) : 0)
+    || coll.compare(x.display, y.display));
+
+  const groups = {};
+  for (const s of Object.keys(LABEL)) {
+    const g = items.filter(it => it.st === s);
+    groups[s] = { n: g.length, p1: round2(g.reduce((t, it) => t + it.p1, 0)), p2: round2(g.reduce((t, it) => t + it.p2, 0)) };
+  }
+  result = { items, c1, c2, groups, at: new Date(), tol: opts.tol, norm: opts.norm, zeros: opts.zeros };
+  renderResults();
+}
+
+/* ---------- Отображение результатов (FR-22 … FR-26) ---------- */
+function renderResults() {
+  const { items, c1, c2, groups } = result;
+  $("#emptyState").hidden = true;
+  $("#resBody").hidden = false;
+  const issues = items.length - groups.match.n;
+  const h = $("#headline");
+  h.className = issues ? "" : "ok";
+  h.textContent = issues
+    ? `Найдено расхождений: ${fmtInt.format(issues)} из ${fmtInt.format(items.length)} ${plural(items.length, "договора", "договоров", "договоров")}`
+    : `Расхождений нет — все ${fmtInt.format(items.length)} ${plural(items.length, "договор совпадает", "договора совпадают", "договоров совпадают")}`;
+  const diffTotal = round2(c1.total - c2.total);
+  const m = [
+    ["Договоров в отчёте 1", fmtInt.format(c1.map.size)],
+    ["Договоров в отчёте 2", fmtInt.format(c2.map.size)],
+    ["Совпадают", fmtInt.format(groups.match.n), "ok"],
+    ["Разные суммы", fmtInt.format(groups.diff.n), groups.diff.n ? "warn" : ""],
+    ["Только в отчёте 1", fmtInt.format(groups.only1.n), groups.only1.n ? "bad" : ""],
+    ["Только в отчёте 2", fmtInt.format(groups.only2.n), groups.only2.n ? "info" : ""],
+    ["Сумма премий, отчёт 1", money(c1.total), "money"],
+    ["Сумма премий, отчёт 2", money(c2.total), "money"],
+    ["Разница итогов (1 − 2)", money(diffTotal), "money" + (Math.abs(diffTotal) > 1e-9 ? " warn" : " ok")],
+  ];
+  $("#metrics").innerHTML = m.map(([l, v, c]) => `<div class="metric ${c || ""}"><div class="label">${l}</div><div class="value num">${v}</div></div>`).join("");
+  renderTabs();
+  renderTable();
+}
+
+function renderTabs() {
+  const box = $("#tabs");
+  box.innerHTML = TABS.map(t => {
+    const n = result.items.filter(t.test).length;
+    const sel = t.id === activeTab;
+    return `<button type="button" role="tab" class="tab" id="tab-${t.id}" data-tab="${t.id}" aria-selected="${sel}" aria-controls="panel" tabindex="${sel ? 0 : -1}">${t.name}<span class="cnt">${n}</span></button>`;
+  }).join("");
+  $("#panel").setAttribute("aria-labelledby", `tab-${activeTab}`);
+}
+$("#tabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-tab]");
+  if (!b) return;
+  activeTab = b.dataset.tab;
+  renderTabs(); renderTable();
+  $(`#tab-${activeTab}`).focus();
+});
+$("#tabs").addEventListener("keydown", e => {
+  const i = TABS.findIndex(t => t.id === activeTab);
+  let j = null;
+  if (e.key === "ArrowRight") j = (i + 1) % TABS.length;
+  else if (e.key === "ArrowLeft") j = (i - 1 + TABS.length) % TABS.length;
+  else if (e.key === "Home") j = 0;
+  else if (e.key === "End") j = TABS.length - 1;
+  if (j == null) return;
+  e.preventDefault();
+  activeTab = TABS[j].id;
+  renderTabs(); renderTable();
+  $(`#tab-${activeTab}`).focus();
+});
+
+function renderTable() {
+  if (!result) return;
+  const tab = TABS.find(t => t.id === activeTab);
+  let list = result.items.filter(tab.test);
+  const q = query.trim();
+  if (q) {
+    const qk = keyOf(q), ql = q.toLowerCase();
+    list = list.filter(it => (qk && it.k.includes(qk)) || it.display.toLowerCase().includes(ql));
+  }
+  const shown = list.slice(0, MAX_ROWS);
+  const amt = (e, v) => e ? money(v) : '<span class="muted">—</span>';
+  const rowsTxt = e => e ? `<span>${e.rows.length > 1 ? `<b>${e.rows.length} стр.:</b> ` : ""}${esc(shortRows(e.rows))}</span>` : '<span class="muted">—</span>';
+  $("#tbody").innerHTML = shown.length ? shown.map(it => `<tr>
+      <td class="key" data-label="№ договора">${esc(it.display)}</td>
+      <td class="r num" data-label="Премия — отчёт 1">${amt(it.e1, it.p1)}</td>
+      <td class="r num" data-label="Премия — отчёт 2">${amt(it.e2, it.p2)}</td>
+      <td class="r num ${it.d < 0 ? "neg" : ""}" data-label="Разница (1 − 2)">${money(it.d)}</td>
+      <td data-label="Статус"><span class="pill ${it.st}">${LABEL[it.st]}</span></td>
+      <td class="rows" data-label="Строки в отчёте 1">${rowsTxt(it.e1)}</td>
+      <td class="rows" data-label="Строки в отчёте 2">${rowsTxt(it.e2)}</td>
+    </tr>`).join("")
+    : `<tr><td colspan="7" class="nores">${q ? "Ничего не найдено по запросу." : "В этой категории договоров нет."}</td></tr>`;
+  $("#more").textContent = list.length > MAX_ROWS
+    ? `Показаны первые ${MAX_ROWS} из ${fmtInt.format(list.length)} строк. Полный список — в файле Excel.`
+    : list.length ? `Строк: ${fmtInt.format(list.length)}` : "";
+}
+function shortRows(rows) {
+  return rows.length > 6 ? rows.slice(0, 6).join(", ") + ` … (+${rows.length - 6})` : rows.join(", ");
+}
+
+/* ---------- Выгрузка в Excel (раздел 5) ---------- */
+const DETAIL_HEAD = ["№ договора", "Премия — отчёт 1", "Премия — отчёт 2", "Разница (1 − 2)", "Статус",
+  "Кол-во строк в отчёте 1", "Кол-во строк в отчёте 2", "Номера строк в отчёте 1", "Номера строк в отчёте 2", "Примечание"];
+
+function noteOf(it) {
+  const p = [];
+  if (it.e1 && it.e1.rows.length > 1) p.push(`в отчёте 1 строк: ${it.e1.rows.length} (суммированы)`);
+  if (it.e2 && it.e2.rows.length > 1) p.push(`в отчёте 2 строк: ${it.e2.rows.length} (суммированы)`);
+  if (it.st === "match" && it.d !== 0) p.push(`разница в пределах допуска ${String(result.tol).replace(".", ",")}`);
+  return p.join("; ");
+}
+
+function sheetOf(items) {
+  const ws = {};
+  const put = (r, c, cell) => { ws[XLSX.utils.encode_cell({ r, c })] = cell; };
+  DETAIL_HEAD.forEach((h, c) => put(0, c, { t: "s", v: h }));
+  let s1 = 0, s2 = 0, sd = 0, n1 = 0, n2 = 0;
+  items.forEach((it, i) => {
+    const r = i + 1, R = r + 1;
+    put(r, 0, { t: "s", v: it.display, z: "@" });
+    if (it.e1) put(r, 1, { t: "n", v: it.p1, z: NF });
+    if (it.e2) put(r, 2, { t: "n", v: it.p2, z: NF });
+    put(r, 3, { t: "n", v: it.d, f: `B${R}-C${R}`, z: NF });
+    put(r, 4, { t: "s", v: LABEL[it.st] });
+    put(r, 5, { t: "n", v: it.e1 ? it.e1.rows.length : 0 });
+    put(r, 6, { t: "n", v: it.e2 ? it.e2.rows.length : 0 });
+    if (it.e1) put(r, 7, { t: "s", v: it.e1.rows.join(", ") });
+    if (it.e2) put(r, 8, { t: "s", v: it.e2.rows.join(", ") });
+    const note = noteOf(it);
+    if (note) put(r, 9, { t: "s", v: note });
+    s1 += it.p1; s2 += it.p2; sd += it.d;
+    n1 += it.e1 ? it.e1.rows.length : 0; n2 += it.e2 ? it.e2.rows.length : 0;
+  });
+  const n = items.length, tr = n + 1, last = n + 1;
+  put(tr, 0, { t: "s", v: "Итого" });
+  const sumCell = (c, v, z) => n
+    ? { t: "n", v, f: `SUM(${col(c)}2:${col(c)}${last})`, ...(z ? { z } : {}) }
+    : { t: "n", v: 0, ...(z ? { z } : {}) };
+  put(tr, 1, sumCell(1, round2(s1), NF));
+  put(tr, 2, sumCell(2, round2(s2), NF));
+  put(tr, 3, sumCell(3, round2(sd), NF));
+  put(tr, 5, sumCell(5, n1));
+  put(tr, 6, sumCell(6, n2));
+  ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: tr, c: DETAIL_HEAD.length - 1 } });
+  ws["!autofilter"] = { ref: `A1:${col(DETAIL_HEAD.length - 1)}${Math.max(last, 1)}` };
+  ws["!cols"] = [22, 18, 18, 18, 20, 12, 12, 24, 24, 42].map(wch => ({ wch }));
+  return ws;
+}
+
+function summarySheet(fileDate) {
+  const { c1, c2, groups, tol } = result;
+  const [a, b] = reports;
+  const ALL = "'Все договоры'";
+  const aoa = [];
+  const row = (...cells) => aoa.push(cells);
+  const money = v => ({ t: "n", v, z: NF });
+  row({ t: "s", v: "Результат сверки отчётов" });
+  row("Дата сверки", fileDate);
+  row();
+  row("Параметр", "Отчёт 1", "Отчёт 2");
+  row("Файл", a.fileName, b.fileName);
+  row("Лист", a.sheet, b.sheet);
+  row("Строка заголовков", a.r0 + a.header + 1, b.r0 + b.header + 1);
+  row("Столбец «№ договора»", colLabel(a, a.colKey), colLabel(b, b.colKey));
+  row("Столбец «Премия»", colLabel(a, a.colSum), colLabel(b, b.colSum));
+  row("Учтено строк с договорами", c1.used, c2.used);
+  row("Уникальных договоров", c1.map.size, c2.map.size);
+  const sumRow = aoa.length + 1;
+  row("Сумма премий", money(c1.total), money(c2.total));
+  row("Пропущено строк (без номера договора / итоговые)", c1.skipped + c1.totals, c2.skipped + c2.totals);
+  row("Нераспознанных сумм (учтены как 0)", c1.bad, c2.bad);
+  row();
+  row("Разница итоговых сумм (1 − 2)", { t: "n", v: round2(c1.total - c2.total), f: `B${sumRow}-C${sumRow}`, z: NF });
+  row("Допуск", { t: "n", v: tol, z: "0.00##" });
+  row("Нормализация номеров", result.norm ? "да" : "нет");
+  row("Игнорировать ведущие нули", result.zeros ? "да" : "нет");
+  row();
+  row("Статус", "Договоров", "Премия — отчёт 1", "Премия — отчёт 2", "Разница (1 − 2)");
+  const first = aoa.length + 1;
+  for (const s of ["match", "diff", "only1", "only2"]) {
+    const R = aoa.length + 1, g = groups[s];
+    row(LABEL[s],
+      { t: "n", v: g.n, f: `COUNTIF(${ALL}!$E:$E,A${R})` },
+      { t: "n", v: g.p1, f: `SUMIF(${ALL}!$E:$E,A${R},${ALL}!$B:$B)`, z: NF },
+      { t: "n", v: g.p2, f: `SUMIF(${ALL}!$E:$E,A${R},${ALL}!$C:$C)`, z: NF },
+      { t: "n", v: round2(g.p1 - g.p2), f: `C${R}-D${R}`, z: NF });
+  }
+  const lastG = aoa.length;
+  const tot = k => round2(Object.values(groups).reduce((t, g) => t + g[k], 0));
+  row("Всего",
+    { t: "n", v: result.items.length, f: `SUM(B${first}:B${lastG})` },
+    { t: "n", v: tot("p1"), f: `SUM(C${first}:C${lastG})`, z: NF },
+    { t: "n", v: tot("p2"), f: `SUM(D${first}:D${lastG})`, z: NF },
+    { t: "n", v: round2(tot("p1") - tot("p2")), f: `SUM(E${first}:E${lastG})`, z: NF });
+  row();
+  row("Правила сверки");
+  [
+    "Договоры сопоставляются по номеру" + (result.norm ? " после нормализации: без пробелов, дефисов, «/», «\\», «.», «_», без учёта регистра." : " без нормализации (точное совпадение)."),
+    result.zeros ? "Ведущие нули в числовых частях номера не учитываются." : "Ведущие нули в номере учитываются.",
+    "Если договор встречается в отчёте несколько раз, премии по нему суммируются.",
+    `«Совпадает» — договор есть в обоих отчётах и |Премия₁ − Премия₂| ≤ ${String(tol).replace(".", ",")}.`,
+    "«Расхождение суммы» — договор есть в обоих отчётах, но разница больше допуска.",
+    "«Нет в отчёте 2» / «Нет в отчёте 1» — договор есть только в одном отчёте; отсутствующая сумма принимается равной 0.",
+    "Строки без номера договора и строки «Итого / Всего / Total» не учитываются.",
+  ].forEach(t => row(t));
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [{ wch: 48 }, { wch: 30 }, { wch: 30 }, { wch: 18 }, { wch: 18 }];
+  return ws;
+}
+
+function buildWb() {
+  const wb = XLSX.utils.book_new();
+  const d = result.at;
+  const p = n => String(n).padStart(2, "0");
+  const stamp = `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  const it = result.items;
+  XLSX.utils.book_append_sheet(wb, summarySheet(stamp), "Сводка");
+  XLSX.utils.book_append_sheet(wb, sheetOf(it.filter(x => x.st !== "match")), "Все расхождения");
+  XLSX.utils.book_append_sheet(wb, sheetOf(it.filter(x => x.st === "diff")), "Разные суммы");
+  XLSX.utils.book_append_sheet(wb, sheetOf(it.filter(x => x.st === "only1")), "Только в отчёте 1");
+  XLSX.utils.book_append_sheet(wb, sheetOf(it.filter(x => x.st === "only2")), "Только в отчёте 2");
+  XLSX.utils.book_append_sheet(wb, sheetOf(it.filter(x => x.st === "match")), "Совпадают");
+  XLSX.utils.book_append_sheet(wb, sheetOf(it), "Все договоры");
+  return wb;
+}
+
+$("#dlBtn").addEventListener("click", () => {
+  if (!result) return;
+  const d = result.at, p = n => String(n).padStart(2, "0");
+  const name = `Сверка_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.xlsx`;
+  try {
+    XLSX.writeFile(buildWb(), name, { compression: true });
+  } catch (err) {
+    console.error(err);
+    alert("Не удалось сформировать файл Excel: " + (err && err.message ? err.message : err));
+  }
+});
+
+/* ---------- Тема (NFR-5) ---------- */
+const THEMES = ["auto", "light", "dark"];
+const THEME_NAME = { auto: "как в системе", light: "светлая", dark: "тёмная" };
+const THEME_ICON = {
+  auto: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>',
+  light: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  dark: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+};
+let theme = "auto";
+try { theme = localStorage.getItem("sverka-theme") || "auto"; } catch (e) {}
+function applyTheme() {
+  if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", theme);
+  const b = $("#themeBtn");
+  b.innerHTML = THEME_ICON[theme];
+  b.setAttribute("aria-label", `Тема оформления: ${THEME_NAME[theme]}. Нажмите, чтобы сменить`);
+  b.title = `Тема: ${THEME_NAME[theme]}`;
+}
+$("#themeBtn").addEventListener("click", () => {
+  theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+  try { localStorage.setItem("sverka-theme", theme); } catch (e) {}
+  applyTheme();
+});
+applyTheme();
+</script>
+</body>
+</html>

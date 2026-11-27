@@ -1,0 +1,5 @@
+# Локальные настройки Claude Code и временные файлы Office
+.claude/settings.local.json
+~$*
+*.tmp
+Thumbs.db
